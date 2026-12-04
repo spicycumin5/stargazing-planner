@@ -1,0 +1,26 @@
+[
+  {
+    "id": "cherry-springs",
+    "name": "Cherry Springs, PA",
+    "lat": 41.6628,
+    "lon": -77.8233,
+    "elevation_m": 700,
+    "tz": "America/New_York"
+  },
+  {
+    "id": "joshua-tree",
+    "name": "Joshua Tree, CA",
+    "lat": 33.8734,
+    "lon": -115.901,
+    "elevation_m": 1200,
+    "tz": "America/Los_Angeles"
+  },
+  {
+    "id": "big-bend",
+    "name": "Big Bend, TX",
+    "lat": 29.2498,
+    "lon": -103.2502,
+    "elevation_m": 1000,
+    "tz": "America/Chicago"
+  }
+]
