@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stargazing planner</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <p class="name">Stargazing planner</p>
+    <p id="status" role="status"></p>
+    <button id="locate" type="button">Use my location</button>
+    <button id="red-light" type="button" aria-pressed="false">Red light</button>
+    <button id="update" type="button" class="primary">Update forecast</button>
+  </header>
+
+  <p id="empty" hidden>There’s no forecast yet. Select “Update forecast” to make the first one.</p>
+
+  <main id="main" hidden>
+    <section class="sky" aria-labelledby="headline">
+      <h1 id="headline"></h1>
+      <p id="summary"></p>
+      <canvas id="dial" role="img" aria-describedby="planets"></canvas>
+      <div class="scrub">
+        <output id="time" for="hour"></output>
+        <input id="hour" type="range" min="0" step="1" aria-label="Time of night">
+      </div>
+      <p id="planets"></p>
+    </section>
+
+    <section class="nights" aria-label="Forecast by site">
+      <div class="legend">
+        <span>Clear</span>
+        <span class="ramp" aria-hidden="true"><i data-cloud="0"></i><i data-cloud="1"></i><i data-cloud="2"></i><i data-cloud="3"></i><i data-cloud="4"></i></span>
+        <span>Cloudy</span>
+        <span class="moon-key"><i class="moon" aria-hidden="true"></i>Moonlight</span>
+      </div>
+      <div id="sites"></div>
+    </section>
+  </main>
+
+  <div id="tip" hidden></div>
+</body>
+</html>
