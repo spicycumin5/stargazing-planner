@@ -1,0 +1,17 @@
+services:
+  stargazing-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: stargazing
+      POSTGRES_PASSWORD: stargazing
+      POSTGRES_DB: stargazing
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - stargazing-data:/var/lib/postgresql/data
+      - ./include/sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    networks:
+      - airflow
+
+volumes:
+  stargazing-data:
