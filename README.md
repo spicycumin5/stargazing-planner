@@ -47,3 +47,6 @@ Change the score or sending hours in `include/stargazing/alerts.py`. To stop the
 4. **Passing data:** return `rows` from `save_forecast` and look at the task's XCom tab. Where is that data stored, and what if it were 1,000 times bigger?
 
 **Next feature to try:** add an aurora forecast as a third source.
+
+## License
+[MIT](LICENSE). The star data and font have their own licenses, in `include/ui/licenses/`.
