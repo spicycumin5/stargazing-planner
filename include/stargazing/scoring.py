@@ -1,12 +1,15 @@
 """Night scores and the Markdown report."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import mean
 from typing import NamedTuple
 
 MOON_PENALTY = 0.6  # a full moon up all night removes 60% of the score
 PASS_BONUS = 5
 CLEAR_SKY_PCT = 30
+# ingest_weather runs every 6 hours, and NWS's own update time can lag by a few hours,
+# so this allows about two failed runs before nights stop being scored.
+MAX_FORECAST_AGE = timedelta(hours=18)
 
 
 class Score(NamedTuple):
@@ -16,9 +19,18 @@ class Score(NamedTuple):
     note: str | None
 
 
-def score_night(moonlight: dict[datetime, float], clouds: dict[datetime, int], has_pass: bool) -> Score:
+def forecast_is_fresh(updated: datetime | None, now: datetime) -> bool:
+    """Whether a site's cloud forecast is recent enough to score nights with."""
+    return updated is not None and now - updated <= MAX_FORECAST_AGE
+
+
+def score_night(
+    moonlight: dict[datetime, float], clouds: dict[datetime, int], has_pass: bool, forecast_fresh: bool = True
+) -> Score:
     if not moonlight:
         return Score(None, None, None, "no full darkness")
+    if not forecast_fresh:
+        return Score(None, None, None, "forecast out of date")
     if any(hour not in clouds for hour in moonlight):
         return Score(None, None, None, "not enough data")
 

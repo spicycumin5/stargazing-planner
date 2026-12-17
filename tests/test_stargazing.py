@@ -2,10 +2,10 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from include.stargazing.alerts import good_night, write_email
+from include.stargazing.alerts import failure_email, good_night, ranking_is_recent, write_email
 from include.stargazing.astronomy import moonlight_by_dark_hour, upcoming_nights
 from include.stargazing.common import load_sites
-from include.stargazing.scoring import render_report, score_night
+from include.stargazing.scoring import forecast_is_fresh, render_report, score_night
 from include.stargazing.weather import expand_hours
 
 HOURS = [datetime(2026, 12, 5, hour, tzinfo=timezone.utc) for hour in (1, 2, 3)]
@@ -50,6 +50,20 @@ def test_missing_cloud_hour_is_not_scored():
     assert result.note == "not enough data"
 
 
+def test_out_of_date_forecast_is_not_scored():
+    result = score_night(NO_MOON, dict.fromkeys(HOURS, 0), has_pass=False, forecast_fresh=False)
+    assert result.score is None
+    assert result.note == "forecast out of date"
+
+
+def test_forecast_freshness():
+    now = HOURS[0]
+    assert forecast_is_fresh(now - timedelta(hours=6), now)
+    assert forecast_is_fresh(now - timedelta(hours=18), now)
+    assert not forecast_is_fresh(now - timedelta(hours=19), now)
+    assert not forecast_is_fresh(None, now)
+
+
 def test_report_says_when_passes_are_unavailable():
     row = {"site": "Here", "night": date(2026, 12, 5), "score": 80, "cloud_pct": 20, "moon_pct": 0, "note": None}
     report = render_report([{**row, "passes": None}, {**row, "passes": ""}], HOURS[0], None)
@@ -78,14 +92,29 @@ def test_upcoming_nights_include_the_rest_of_the_current_night():
 
 
 def test_email_only_for_a_good_night_at_home_during_the_day():
-    night = {"site_id": "home", "night": "2026-12-05", "score": 85}
+    night = {"site_id": "home", "night": date(2026, 12, 5), "score": 85}
     midday = datetime(2026, 12, 5, 12)
-    assert good_night({"nights": [night]}, midday) == night
-    assert good_night({"nights": [night]}, midday.replace(hour=3)) is None
-    assert good_night({"nights": [night]}, midday + timedelta(days=1)) is None
-    assert good_night({"nights": [{**night, "score": 40}]}, midday) is None
-    assert good_night({"nights": [{**night, "score": None}]}, midday) is None
-    assert good_night({"nights": [{**night, "site_id": "joshua-tree"}]}, midday) is None
+    assert good_night([night], midday) == night
+    assert good_night([night], midday.replace(hour=3)) is None
+    assert good_night([night], midday + timedelta(days=1)) is None
+    assert good_night([{**night, "score": 40}], midday) is None
+    assert good_night([{**night, "score": None}], midday) is None
+    assert good_night([{**night, "site_id": "joshua-tree"}], midday) is None
+
+
+def test_email_ignores_old_rankings():
+    now = HOURS[0]
+    assert ranking_is_recent(now - timedelta(hours=1), now)
+    assert not ranking_is_recent(now - timedelta(hours=7), now)
+
+
+def test_failure_email_names_the_task():
+    subject, body = failure_email("ingest_weather", "save_forecast", 2, "manual__x", ValueError("NWS <down>"))
+    assert "ingest_weather" in subject
+    assert "save_forecast [2]" in body
+    assert "&lt;down&gt;" in body  # escaped, since the error text goes into HTML
+    _, unmapped = failure_email("plan_nights", "write_report", -1, "manual__x", None)
+    assert "write_report failed" in unmapped and "No error was recorded" in unmapped
 
 
 def test_email_describes_the_night():

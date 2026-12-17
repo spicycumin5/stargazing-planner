@@ -12,6 +12,7 @@ from airflow.sdk import dag, task
 from airflow.sdk.exceptions import AirflowFailException
 
 from include.stargazing.common import DB_CONN_ID, ISS_NORAD_ID, ORBITS
+from include.stargazing.notify import email_on_failure
 
 CELESTRAK_URL = f"https://celestrak.org/NORAD/elements/gp.php?CATNR={ISS_NORAD_ID}&FORMAT=csv"
 
@@ -21,7 +22,7 @@ CELESTRAK_URL = f"https://celestrak.org/NORAD/elements/gp.php?CATNR={ISS_NORAD_I
     start_date=pendulum.datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
-    default_args={"retries": 3, "retry_delay": timedelta(minutes=5)},
+    default_args={"retries": 3, "retry_delay": timedelta(minutes=5), "on_failure_callback": email_on_failure},
     tags=["stargazing"],
     doc_md=__doc__,
 )
