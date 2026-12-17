@@ -7,6 +7,7 @@ from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import dag, task
 
 from include.stargazing.common import CLOUDS, DB_CONN_ID, all_sites
+from include.stargazing.notify import email_on_failure
 from include.stargazing.weather import expand_hours, fetch_grid
 
 
@@ -15,7 +16,14 @@ from include.stargazing.weather import expand_hours, fetch_grid
     start_date=pendulum.datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
-    default_args={"retries": 3, "retry_delay": timedelta(seconds=30)},
+    default_args={
+        # NWS outages often last minutes, so wait longer each time: about 1, 2, 4 and 8 minutes.
+        "retries": 4,
+        "retry_delay": timedelta(minutes=1),
+        "retry_exponential_backoff": True,
+        "max_retry_delay": timedelta(minutes=10),
+        "on_failure_callback": email_on_failure,
+    },
     tags=["stargazing"],
     doc_md=__doc__,
 )
@@ -41,7 +49,10 @@ def ingest_weather():
         )
 
     # A separate final task, so plan_nights is triggered once rather than once per site.
-    @task(outlets=[CLOUDS])
+    # It runs once every site has finished, if at least one succeeded: one failing site
+    # shouldn't hold back the others' new forecasts. plan_nights marks the failed site's
+    # nights "forecast out of date" once its last forecast gets too old.
+    @task(outlets=[CLOUDS], trigger_rule="all_done_min_one_success")
     def announce_update():
         pass
 

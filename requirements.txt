@@ -1,2 +1,2 @@
-apache-airflow-providers-postgres
-skyfield
+apache-airflow-providers-postgres==7.1.2
+skyfield==1.55

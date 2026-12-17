@@ -1,6 +1,7 @@
--- Runs once, when the stargazing-db volume is first created.
+-- Runs when the stargazing-db volume is first created, and again whenever you run
+-- the setup_database DAG. Keep every statement safe to repeat (IF NOT EXISTS).
 
-CREATE TABLE cloud_forecast (
+CREATE TABLE IF NOT EXISTS cloud_forecast (
     site_id           text        NOT NULL,
     valid_hour        timestamptz NOT NULL,
     cloud_pct         integer     NOT NULL,
@@ -8,14 +9,14 @@ CREATE TABLE cloud_forecast (
     PRIMARY KEY (site_id, valid_hour)
 );
 
-CREATE TABLE satellite_elements (
+CREATE TABLE IF NOT EXISTS satellite_elements (
     norad_id integer     NOT NULL,
     epoch    timestamptz NOT NULL,
     elements text        NOT NULL,  -- CelesTrak's CSV row, as JSON
     PRIMARY KEY (norad_id, epoch)
 );
 
-CREATE TABLE night_score (
+CREATE TABLE IF NOT EXISTS night_score (
     run_id    text NOT NULL,
     site_id   text NOT NULL,
     night     date NOT NULL,   -- local date of the evening
