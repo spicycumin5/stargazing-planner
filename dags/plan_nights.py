@@ -11,7 +11,9 @@ from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import dag, task
 
 from include.stargazing.common import CLOUDS, DB_CONN_ID, INCLUDE, ISS_NORAD_ID, ORBITS, RANKING, all_sites
-from include.stargazing.scoring import render_report, score_night
+from include.stargazing.scoring import forecast_is_fresh, render_report, score_night
+
+KEEP_DAYS = 7  # rows older than this are deleted at the end of every run
 
 
 @dag(
@@ -41,6 +43,11 @@ def plan_nights():
                 parameters=(site["id"],),
             )
         )
+        # Don't score nights from a forecast that stopped updating, e.g. while the NWS is down.
+        updated = hook.get_first(
+            "SELECT max(source_updated_at) FROM cloud_forecast WHERE site_id = %s", parameters=(site["id"],)
+        )[0]
+        fresh = forecast_is_fresh(updated, now)
         # Pass times drift as orbit data ages, so ignore anything older than 3 days.
         orbit = hook.get_first(
             "SELECT elements FROM satellite_elements "
@@ -56,7 +63,7 @@ def plan_nights():
                 passes = ", ".join(
                     f"{when.astimezone(ZoneInfo(site['tz'])):%H:%M} ({height}°)" for when, height in visible
                 )
-            score = score_night(moonlight, clouds, has_pass=bool(passes))
+            score = score_night(moonlight, clouds, has_pass=bool(passes), forecast_fresh=fresh)
             bodies = bodies_by_hour(site, list(moonlight))
             hours = [
                 {"time": hour.isoformat(), "cloud": clouds.get(hour), "moon": round(moon, 2), "sky": bodies[hour]}
@@ -75,9 +82,9 @@ def plan_nights():
             conn.commit()
 
     @task(outlets=[RANKING])
-    def write_report(run_id=None):
+    def write_report(sites: list[dict], run_id=None):
+        # Use the sites this run scored, not a fresh lookup that could have changed since.
         hook = PostgresHook(DB_CONN_ID)
-        sites = all_sites()
         names = {site["id"]: site["name"] for site in sites}
         columns = ["site_id", "night", "score", "cloud_pct", "moon_pct", "note", "passes", "hours"]
         records = hook.get_records(
@@ -110,7 +117,18 @@ def plan_nights():
         unfinished.write_text(json.dumps(page_data), encoding="utf-8")
         os.replace(unfinished, reports / "latest.json")
 
-    score_site.expand(site=list_sites()) >> write_report()
+    @task
+    def delete_old_rows():
+        """Keep the tables from growing forever: every run adds a new set of night scores."""
+        cutoff = (KEEP_DAYS,)
+        hook = PostgresHook(DB_CONN_ID)
+        hook.run("DELETE FROM night_score WHERE night < current_date - %s", parameters=cutoff)
+        hook.run("DELETE FROM cloud_forecast WHERE valid_hour < now() - make_interval(days => %s)", parameters=cutoff)
+        # Scoring ignores orbit data older than 3 days, so older rows are never read again.
+        hook.run("DELETE FROM satellite_elements WHERE epoch < now() - make_interval(days => %s)", parameters=cutoff)
+
+    sites = list_sites()
+    score_site.expand(site=sites) >> write_report(sites) >> delete_old_rows()
 
 
 plan_nights()

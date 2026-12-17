@@ -5,7 +5,7 @@ import pytest
 from include.stargazing.alerts import good_night, write_email
 from include.stargazing.astronomy import moonlight_by_dark_hour, upcoming_nights
 from include.stargazing.common import load_sites
-from include.stargazing.scoring import render_report, score_night
+from include.stargazing.scoring import forecast_is_fresh, render_report, score_night
 from include.stargazing.weather import expand_hours
 
 HOURS = [datetime(2026, 12, 5, hour, tzinfo=timezone.utc) for hour in (1, 2, 3)]
@@ -48,6 +48,20 @@ def test_missing_cloud_hour_is_not_scored():
     result = score_night(NO_MOON, {HOURS[0]: 0, HOURS[1]: 0}, has_pass=True)
     assert result.score is None
     assert result.note == "not enough data"
+
+
+def test_out_of_date_forecast_is_not_scored():
+    result = score_night(NO_MOON, dict.fromkeys(HOURS, 0), has_pass=False, forecast_fresh=False)
+    assert result.score is None
+    assert result.note == "forecast out of date"
+
+
+def test_forecast_freshness():
+    now = HOURS[0]
+    assert forecast_is_fresh(now - timedelta(hours=6), now)
+    assert forecast_is_fresh(now - timedelta(hours=18), now)
+    assert not forecast_is_fresh(now - timedelta(hours=19), now)
+    assert not forecast_is_fresh(None, now)
 
 
 def test_report_says_when_passes_are_unavailable():
